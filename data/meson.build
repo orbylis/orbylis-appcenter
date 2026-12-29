@@ -61,20 +61,20 @@ i18n.merge_file(
 
 # The one program the repair action lets people run as root
 install_data(
-    'oculus-software-repair',
+    'orbylis-software-repair',
     install_dir: join_paths(get_option('prefix'), get_option('libexecdir')),
     install_mode: 'rwxr-xr-x'
 )
 
 policy_in = configure_file(
-    input: 'com.oculusdesktop.software.policy.in.in',
-    output: 'com.oculusdesktop.software.policy.in',
+    input: 'org.orbylis.software.policy.in.in',
+    output: 'org.orbylis.software.policy.in',
     configuration: conf_data
 )
 
 i18n.merge_file(
     input: policy_in,
-    output: 'com.oculusdesktop.software.policy',
+    output: 'org.orbylis.software.policy',
     po_dir: join_paths(meson.project_source_root (), 'po', 'extra'),
     install_dir: join_paths(get_option('datadir'), 'polkit-1', 'actions'),
     install: true
@@ -88,7 +88,7 @@ install_data(
 
 # Install GSettings schemas
 install_data(
-    'com.oculusdesktop.software.gschema.xml',
+    'org.orbylis.software.gschema.xml',
     install_dir: join_paths(get_option('datadir'), 'glib-2.0', 'schemas')
 )
 

@@ -35,7 +35,7 @@ public enum RuntimeStatus {
 }
 
 public class AppCenterCore.Package : Object {
-    public const string OCULUS_PACKAGE_ORIGIN = "oculus";
+    public const string ORBYLIS_PACKAGE_ORIGIN = "orbylis";
 
     public PermissionsFlags permissions_flags { get; set; default = PermissionsFlags.UNKNOWN; }
     public RuntimeStatus runtime_status { get; set; default = RuntimeStatus.UP_TO_DATE; }
@@ -155,7 +155,7 @@ public class AppCenterCore.Package : Object {
         }
     }
 
-    // Oculus has no payments: every app installs and updates like a free one, whatever its metadata says
+    // Orbylis has no payments: every app installs and updates like a free one, whatever its metadata says
     public bool should_pay {
         get { return false; }
     }
@@ -192,7 +192,7 @@ public class AppCenterCore.Package : Object {
 
     public bool is_native {
         get {
-            return component.get_origin () == OCULUS_PACKAGE_ORIGIN;
+            return component.get_origin () == ORBYLIS_PACKAGE_ORIGIN;
         }
     }
 
@@ -206,7 +206,7 @@ public class AppCenterCore.Package : Object {
     }
 
     /**
-     * System apps (the default browser) that Software doesn't offer to uninstall, from /usr/share/oculus/protected-apps.list
+     * System apps (the default browser) that Software doesn't offer to uninstall, from /usr/share/orbylis/protected-apps.list
      */
     public bool is_protected {
         get {
@@ -345,7 +345,7 @@ public class AppCenterCore.Package : Object {
 
             var fp_package = this as FlatpakPackage;
             if (fp_package != null) {
-                // Same app in several remotes: the remote with the higher priority wins (Oculus, Fedora, Flathub)
+                // Same app in several remotes: the remote with the higher priority wins (Orbylis, Fedora, Flathub)
                 score += fp_package.remote_priority.clamp (-1, 1) + 1;
 
                 if (fp_package.installation == FlatpakBackend.user_installation) {
@@ -726,7 +726,7 @@ public class AppCenterCore.Package : Object {
         }
     }
 
-    // Oculus has no payments, so an app never has a payment key or a price (the apps in the Oculus remote are open source)
+    // Orbylis has no payments, so an app never has a payment key or a price (the apps in the Orbylis remote are open source)
     public string? get_payments_key () {
         return null;
     }

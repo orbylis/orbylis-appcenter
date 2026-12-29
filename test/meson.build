@@ -50,7 +50,7 @@ test('AppCenter UI tests', ui_tests, env: {'GSETTINGS_BACKEND': 'memory'}, timeo
 # The whole program against a throwaway Flatpak installation (make-remote.sh builds its remote)
 test_schemas = custom_target(
     'test-schemas',
-    input: meson.project_source_root() / 'data' / 'com.oculusdesktop.software.gschema.xml',
+    input: meson.project_source_root() / 'data' / 'org.orbylis.software.gschema.xml',
     output: 'gschemas.compiled',
     command: [find_program('glib-compile-schemas'), '--strict', '--targetdir=@OUTDIR@',
               meson.project_source_root() / 'data'],

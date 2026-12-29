@@ -8,7 +8,7 @@
 
   <!-- Without a password, so it must only ever name a program that does this one thing and takes no orders: a grant
        on /usr/bin/flatpak itself would let anyone here run any Flatpak command as root. -->
-  <action id="com.oculusdesktop.software.repair">
+  <action id="org.orbylis.software.repair">
     <description>Repair software sources</description>
     <message>Authentication is required to repair software sources</message>
     <icon_name>package-x-generic</icon_name>

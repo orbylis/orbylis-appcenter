@@ -331,14 +331,14 @@ public class AppCenterCore.FlatpakBackend : Object, Backend {
 
         user_metadata_path = Path.build_filename (
             Environment.get_user_cache_dir (),
-            "com.oculusdesktop.software",
+            "org.orbylis.software",
             "flatpak-metadata",
             "user"
         );
 
         system_metadata_path = Path.build_filename (
             Environment.get_user_cache_dir (),
-            "com.oculusdesktop.software",
+            "org.orbylis.software",
             "flatpak-metadata",
             "system"
         );
@@ -680,7 +680,7 @@ public class AppCenterCore.FlatpakBackend : Object, Backend {
                 continue;
             }
 
-            // The same app can come from several sources: prefer the installed one, then Oculus Apps
+            // The same app can come from several sources: prefer the installed one, then Orbylis Apps
             if (best == null || package.origin_score > best.origin_score) {
                 best = package;
             }
@@ -1449,7 +1449,7 @@ public class AppCenterCore.FlatpakBackend : Object, Backend {
             return false;
         }
 
-        // Apps that Oculus ships natively in the image must not show up as duplicate Flatpaks
+        // Apps that Orbylis ships natively in the image must not show up as duplicate Flatpaks
         if (is_shipped_natively (component)) {
             return false;
         }
@@ -2284,7 +2284,7 @@ public class AppCenterCore.FlatpakBackend : Object, Backend {
 
         component.set_name (name, null);
         component.set_id (id);
-        component.set_origin (Package.OCULUS_PACKAGE_ORIGIN);
+        component.set_origin (Package.ORBYLIS_PACKAGE_ORIGIN);
 
         var component_box = new AppStream.ComponentBox.simple ();
         try {

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Copyright 2015–2023 elementary, Inc. <contact@elementary.io> -->
 <component type="desktop-application">
-  <id>com.oculusdesktop.software</id>
-  <launchable type="desktop-id">com.oculusdesktop.software.desktop</launchable>
-  <translation type="gettext">com.oculusdesktop.software</translation>
+  <id>org.orbylis.software</id>
+  <launchable type="desktop-id">org.orbylis.software.desktop</launchable>
+  <translation type="gettext">org.orbylis.software</translation>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0+</project_license>
   <compulsory_for_desktop>Pantheon</compulsory_for_desktop>
@@ -11,14 +11,14 @@
   <name>Software</name>
   <summary>Browse and manage apps</summary>
   <description>
-    <p>The app store for Oculus Desktop. Browse by categories or search and discover apps from the Oculus curated catalog, and optionally from Fedora and Flathub. Software also keeps your apps up to date.</p>
+    <p>The app store for Orbylis Desktop. Browse by categories or search and discover apps from the Orbylis curated catalog, and optionally from Fedora and Flathub. Software also keeps your apps up to date.</p>
     <p>Based on upstream work by elementary, Inc.</p>
   </description>
 
   <screenshots>
     <screenshot type="default">
         <caption>Discover new apps</caption>
-      <image>https://raw.githubusercontent.com/oculus-desktop/oculus-appcenter/HEAD/data/screenshot.png</image>
+      <image>https://raw.githubusercontent.com/orbylis/orbylis-appcenter/HEAD/data/screenshot.png</image>
     </screenshot>
   </screenshots>
 
@@ -32,8 +32,8 @@
   </content_rating>
 
   <provides>
-    <binary>com.oculusdesktop.software</binary>
-    <dbus type="user">com.oculusdesktop.Software</dbus>
+    <binary>org.orbylis.software</binary>
+    <dbus type="user">org.orbylis.Software</dbus>
   </provides>
 
   <recommends>
@@ -45,19 +45,19 @@
     <control>touch</control>
   </supports>
 
-  <url type="homepage">https://github.com/oculus-desktop</url>
-  <url type="bugtracker">https://github.com/oculus-desktop/oculus-appcenter/issues</url>
-  <url type="help">https://oculusdesktop.com/help</url>
+  <url type="homepage">https://github.com/orbylis</url>
+  <url type="bugtracker">https://github.com/orbylis/orbylis-appcenter/issues</url>
+  <url type="help">https://orbylis.org/help</url>
 
-  <developer id="com.oculusdesktop">
-    <name>Oculus Desktop Project</name>
+  <developer id="org.orbylis">
+    <name>Orbylis Desktop Project</name>
   </developer>
-  <project_group>Oculus Desktop</project_group>
+  <project_group>Orbylis Desktop</project_group>
 
   <releases>
     <release version="27.0" date="2026-12-05" urgency="medium">
       <description>
-        <p>Part of Oculus Desktop 27.0.</p>
+        <p>Part of Orbylis Desktop 27.0.</p>
       </description>
     </release>
 
@@ -194,7 +194,7 @@
         <ul>
           <li>Automatic app updates by default</li>
           <li>OS Updates have moved to System Settings</li>
-          <li>Badge apps made for Oculus Desktop instead of badging apps from other remotes</li>
+          <li>Badge apps made for Orbylis Desktop instead of badging apps from other remotes</li>
           <li>Updated translations</li>
         </ul>
       </description>

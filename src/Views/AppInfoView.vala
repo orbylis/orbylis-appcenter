@@ -309,17 +309,17 @@ public class AppCenter.Views.AppInfoView : Adw.NavigationPage {
             if (package.is_native) {
                 // Apps that don't use the system toolkit (Electron apps, for example) are curated too, but they
                 // aren't built for the desktop: the remote marks them
-                if (package_component.get_custom_value ("com.oculusdesktop.works-on-oculus") != null) {
+                if (package_component.get_custom_value ("org.orbylis.works-on-orbylis") != null) {
                     oars_flowbox.append (new ContentType (
-                        _("Works on Oculus"),
-                        _("Curated for Oculus Desktop for security and privacy, but it doesn't use the system toolkit, so it may look and behave differently"),
-                        "runtime-oculus-works"
+                        _("Works on Orbylis"),
+                        _("Curated for Orbylis Desktop for security and privacy, but it doesn't use the system toolkit, so it may look and behave differently"),
+                        "runtime-orbylis-works"
                     ));
                 } else {
                     oars_flowbox.append (new ContentType (
-                        _("Made for Oculus"),
-                        _("Curated for Oculus Desktop for security, privacy, and system integration"),
-                        "runtime-oculus"
+                        _("Made for Orbylis"),
+                        _("Curated for Orbylis Desktop for security, privacy, and system integration"),
+                        "runtime-orbylis"
                     ));
                 }
             }

@@ -9,13 +9,13 @@ private FakeServices services;
 private FakeFamily family;
 private FakeNotifications notifications;
 
-[DBus (name = "com.oculusdesktop.AppServices.Error")]
+[DBus (name = "org.orbylis.AppServices.Error")]
 public errordomain FakeServiceError {
     NOT_ALLOWED,
     FAILED
 }
 
-[DBus (name = "com.oculusdesktop.AppServices")]
+[DBus (name = "org.orbylis.AppServices")]
 public class FakeServices : Object {
     [DBus (visible = false)]
     public bool waiting = false;
@@ -67,7 +67,7 @@ public class FakeServices : Object {
     }
 }
 
-[DBus (name = "com.oculusdesktop.Family1")]
+[DBus (name = "org.orbylis.Family1")]
 public class FakeFamily : Object {
     public signal void requests_changed ();
 
@@ -275,7 +275,7 @@ private void home_page () {
     assert_false (package ("com.example.Editor").is_explicit);
     assert_true (package ("com.example.Editor").is_native);
     assert_true (package ("com.example.Editor").has_multiple_origins);
-    assert_cmpstr (package ("com.example.Editor").origin_description, CompareOperator.EQ, "oculus");
+    assert_cmpstr (package ("com.example.Editor").origin_description, CompareOperator.EQ, "orbylis");
 
     var author = backend ().get_packages_by_author ("Example Studio", 10);
     assert_cmpint (author.size, CompareOperator.EQ, 2);
@@ -358,11 +358,11 @@ private void content_warnings () {
     until ("the size", () => "Up to " in texts (view));
     foreach (unowned var warning in new string[] {
         "Fantasy Violence", "Illicit Substances", "Sex & Nudity", "Offensive Language", "Gambling", "Multiplayer",
-        "Play With a Controller", "Made for Oculus", "Version History…"
+        "Play With a Controller", "Made for Orbylis", "Version History…"
     }) {
         if (warning == "Version History…") {
             assert_nonnull (find_button (view, warning));
-        } else if (warning != "Made for Oculus") {
+        } else if (warning != "Made for Orbylis") {
             assert_true (says (view, warning));
         }
     }
@@ -802,7 +802,7 @@ private void a_supervised_account () {
     answer (typeof (Granite.MessageDialog), Gtk.ResponseType.ACCEPT);
     until ("the request", () => actions.action_button.label == "Asked");
     assert_false (actions.action_button.sensitive);
-    assert_true (family.asked.has_prefix ("oculus app/com.example.Game/"));
+    assert_true (family.asked.has_prefix ("orbylis app/com.example.Game/"));
     assert_false (package ("com.example.Game").installed);
 
     family.supervised = false;
@@ -825,7 +825,7 @@ private Call install_with_access (string app_id, string parent_window = "") {
     var call = new Call ();
     try {
         var bus = Bus.get_sync (BusType.SESSION);
-        bus.call.begin ("com.oculusdesktop.software", "/com/oculusdesktop/software", "com.oculusdesktop.software",
+        bus.call.begin ("org.orbylis.software", "/org/orbylis/software", "org.orbylis.software",
                         "InstallWithAccess", new Variant ("(ss)", app_id, parent_window), new VariantType ("(s)"),
                         DBusCallFlags.NONE, int.MAX, null, (obj, res) => {
             try {
@@ -971,7 +971,7 @@ private void asked_on_a_supervised_account () {
     // Installed, not yet allowed: a parent is asked
     services.waiting = true;
     answers (install_with_access ("com.example.Editor"), "waiting-for-parent");
-    assert_true (family.asked.has_prefix ("oculus app/com.example.Editor/"));
+    assert_true (family.asked.has_prefix ("orbylis app/com.example.Editor/"));
     services.waiting = false;
     family.asked = "";
     family.requests_changed ();
@@ -991,7 +991,7 @@ private void asked_on_a_supervised_account () {
     call = install_with_access ("com.example.Game");
     answer (typeof (Granite.MessageDialog), Gtk.ResponseType.ACCEPT);
     answers (call, "waiting-for-parent");
-    assert_true (family.asked.has_prefix ("oculus app/com.example.Game/"));
+    assert_true (family.asked.has_prefix ("orbylis app/com.example.Game/"));
     assert_false (package ("com.example.Game").installed);
 
     // Already asked: not asked again
@@ -1372,7 +1372,7 @@ sed -i "s/\"$4\": {[^}]*}, *//; s/,* *\"$4\": {[^}]*}//" "$list"
               "#!/bin/sh\necho \"$@\" >> '%s/pkexec.log'\n[ ! -e '%s/pkexec.fail' ]\n".printf (root, root));
     FileUtils.chmod (Path.build_filename (root, "bin", "mise"), 0700);
     FileUtils.chmod (Path.build_filename (root, "bin", "pkexec"), 0700);
-    // Stand-in for the command of oculus-panel-omarchy: what it prints is in files, and so is what it was asked
+    // Stand-in for the command of orbylis-panel-omarchy: what it prints is in files, and so is what it was asked
     DirUtils.create (Path.build_filename (root, "omarchy"), 0700);
     put_file (Path.build_filename (root, "bin", "omarchy"), """#!/bin/sh
 dir='%s/omarchy'
@@ -1462,15 +1462,15 @@ public static int main (string[] args) {
     make_screenshots ();
     publish ();
     var repo = File.new_for_path (Path.build_filename (root, "repo")).get_uri ();
-    foreach (unowned var remote in new string[] { "oculus", "elsewhere" }) {
+    foreach (unowned var remote in new string[] { "orbylis", "elsewhere" }) {
         run ({ "flatpak", "--user", "remote-add", "--no-gpg-verify", remote, repo });
     }
-    run ({ "flatpak", "--user", "remote-modify", "--prio=5", "oculus" });
-    run ({ "flatpak", "--user", "install", "--noninteractive", "oculus", "com.example.Editor" });
+    run ({ "flatpak", "--user", "remote-modify", "--prio=5", "orbylis" });
+    run ({ "flatpak", "--user", "install", "--noninteractive", "orbylis", "com.example.Editor" });
 
     string url;
     start_web_server (out url);
-    Environment.set_variable ("OCULUS_SOFTWARE_REVIEW_SERVER", url, true);
+    Environment.set_variable ("ORBYLIS_SOFTWARE_REVIEW_SERVER", url, true);
 
     try {
         var bus = Bus.get_sync (BusType.SYSTEM);
@@ -1484,15 +1484,15 @@ public static int main (string[] args) {
                            new Variant ("(su)", "org.gtk.Notifications", 0), null, DBusCallFlags.NONE, -1);
         services = new FakeServices ();
         family = new FakeFamily ();
-        bus.register_object ("/com/oculusdesktop/AppServices", services);
-        bus.register_object ("/com/oculusdesktop/Family1", family);
-        foreach (unowned var name in new string[] { "com.oculusdesktop.AppServices", "com.oculusdesktop.Family1" }) {
+        bus.register_object ("/org/orbylis/AppServices", services);
+        bus.register_object ("/org/orbylis/Family1", family);
+        foreach (unowned var name in new string[] { "org.orbylis.AppServices", "org.orbylis.Family1" }) {
             var owned = false;
             Bus.own_name_on_connection (bus, name, BusNameOwnerFlags.NONE, () => owned = true);
             until (name, () => owned);
         }
 
-        AppCenter.App.settings = new GLib.Settings ("io.elementary.appcenter.settings");
+        AppCenter.App.settings = new GLib.Settings ("org.orbylis.appcenter.settings");
         AppCenter.App.settings.set_int64 ("last-refresh-time", new DateTime.now_utc ().to_unix ());
         AppCenter.App.settings.set_boolean ("automatic-updates", false);
         app = new AppCenter.App ();

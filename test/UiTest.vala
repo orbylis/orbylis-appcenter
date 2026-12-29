@@ -10,7 +10,7 @@ private class FakeBackend : Object, AppCenterCore.Backend {
     public async void update_package (AppCenterCore.Package package, AppCenterCore.ChangeInformation info) {}
 }
 
-[DBus (name = "com.oculusdesktop.AppServices")]
+[DBus (name = "org.orbylis.AppServices")]
 public class FakeServices : Object {
     [DBus (visible = false)]
     public bool waiting = true;
@@ -45,7 +45,7 @@ public class FakeServices : Object {
     }
 }
 
-[DBus (name = "com.oculusdesktop.Family1")]
+[DBus (name = "org.orbylis.Family1")]
 public class FakeFamily : Object {
     public signal void requests_changed ();
 
@@ -562,10 +562,10 @@ public static int main (string[] args) {
         var bus = Bus.get_sync (BusType.SYSTEM);
         services = new FakeServices ();
         family = new FakeFamily ();
-        bus.register_object ("/com/oculusdesktop/AppServices", services);
-        bus.register_object ("/com/oculusdesktop/Family1", family);
-        serve (bus, "com.oculusdesktop.AppServices");
-        serve (bus, "com.oculusdesktop.Family1");
+        bus.register_object ("/org/orbylis/AppServices", services);
+        bus.register_object ("/org/orbylis/Family1", family);
+        serve (bus, "org.orbylis.AppServices");
+        serve (bus, "org.orbylis.Family1");
     } catch (IOError e) {
         error ("%s", e.message);
     }

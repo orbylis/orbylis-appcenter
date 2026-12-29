@@ -89,7 +89,7 @@ app com.example.Game '[Context]\nfilesystems=home:ro;xdg-download:ro;\n' Game <<
   <developer id="com.example"><name>Example Studio</name></developer>
   <categories><category>Game</category><category>ActionGame</category></categories>
   <launchable type="desktop-id">com.example.Game.desktop</launchable>
-  <custom><value key="com.oculusdesktop.bypasses-parental-controls">true</value></custom>
+  <custom><value key="org.orbylis.bypasses-parental-controls">true</value></custom>
   <supports><control>gamepad</control></supports>
   <content_rating type="oars-1.1">
     <content_attribute id="violence-fantasy">intense</content_attribute>
@@ -114,7 +114,7 @@ app com.example.Paint '[Context]\nshared=network;\n' Graphics <<END
   <categories><category>Graphics</category><category>2DGraphics</category></categories>
   <launchable type="desktop-id">com.example.Paint.desktop</launchable>
   <screenshots><screenshot><image type="source" width="800" height="600">$server/missing.png</image></screenshot></screenshots>
-  <custom><value key="com.oculusdesktop.services">{"services": [{"name": "brushes", "activation": ["dbus"], "network": false, "system": false}]}</value></custom>
+  <custom><value key="org.orbylis.services">{"services": [{"name": "brushes", "activation": ["dbus"], "network": false, "system": false}]}</value></custom>
   <releases><release version="5" timestamp="1740000000"><description><p>Brushes</p></description></release></releases>
   <bundle type="flatpak">app/com.example.Paint/$arch/stable</bundle>
 </component>

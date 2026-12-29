@@ -1,5 +1,5 @@
 project(
-    'com.oculusdesktop.software',
+    'org.orbylis.software',
     'vala', 'c',
     version: '27.0',
     meson_version: '>=0.57.0'
@@ -73,7 +73,7 @@ conf_data.set('GETTEXT_PACKAGE', meson.project_name())
 conf_data.set('VERSION', meson.project_version())
 conf_data.set('RUNTIME_NAME', get_option('runtime_name'))
 conf_data.set('CONFIGDIR', config_dir)
-conf_data.set('REPAIR_HELPER', join_paths(get_option('prefix'), get_option('libexecdir'), 'oculus-software-repair'))
+conf_data.set('REPAIR_HELPER', join_paths(get_option('prefix'), get_option('libexecdir'), 'orbylis-software-repair'))
 conf_data.set('EXEC_PATH', join_paths(get_option('prefix'), get_option('bindir'), meson.project_name()))
 conf_data.set('LOCALEDIR', join_paths(get_option('prefix'), get_option('localedir')))
 

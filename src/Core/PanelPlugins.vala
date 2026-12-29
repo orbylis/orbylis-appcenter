@@ -1,10 +1,10 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * SPDX-FileCopyrightText: 2026 Oculus Desktop
+ * SPDX-FileCopyrightText: 2026 Orbylis Desktop
  */
 
 /*
- * Panel plugins (Omarchy bar plugins). The "omarchy" command of oculus-panel-omarchy does the work; this runs it and
+ * Panel plugins (Omarchy bar plugins). The "omarchy" command of orbylis-panel-omarchy does the work; this runs it and
  * reads what it prints.
  */
 public class AppCenterCore.PanelPlugins : Object {

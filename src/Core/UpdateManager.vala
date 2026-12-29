@@ -195,9 +195,9 @@ public class AppCenterCore.UpdateManager : Object {
                 notification.set_icon (new ThemedIcon ("software-update-available"));
                 notification.set_default_action ("app.show-updates");
 
-                application.send_notification ("com.oculusdesktop.software.updates", notification);
+                application.send_notification ("org.orbylis.software.updates", notification);
             } else {
-                application.withdraw_notification ("com.oculusdesktop.software.updates");
+                application.withdraw_notification ("org.orbylis.software.updates");
             }
         }
     }
@@ -213,7 +213,7 @@ public class AppCenterCore.UpdateManager : Object {
         try {
             var waiting = yield plugins.update_all (AppCenter.App.settings.get_boolean ("automatic-updates"));
             if (waiting == 0) {
-                application.withdraw_notification ("com.oculusdesktop.software.plugin-updates");
+                application.withdraw_notification ("org.orbylis.software.plugin-updates");
                 return;
             }
 
@@ -224,7 +224,7 @@ public class AppCenterCore.UpdateManager : Object {
                 waiting
             ).printf (waiting));
             notification.set_icon (new ThemedIcon ("software-update-available"));
-            application.send_notification ("com.oculusdesktop.software.plugin-updates", notification);
+            application.send_notification ("org.orbylis.software.plugin-updates", notification);
         } catch (Error e) {
             warning ("Could not check panel plugins: %s", e.message);
         }
@@ -246,7 +246,7 @@ public class AppCenterCore.UpdateManager : Object {
         notification.set_icon (new ThemedIcon ("software-update-available"));
         notification.set_default_action ("app.show-updates");
         Application.get_default ().send_notification (
-            "com.oculusdesktop.software.held.%s".printf (package.normalized_component_id), notification
+            "org.orbylis.software.held.%s".printf (package.normalized_component_id), notification
         );
     }
 

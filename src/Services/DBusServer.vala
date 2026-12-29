@@ -18,7 +18,7 @@
  * Authored by: Adam Bieńkowski <donadigos159@gmail.com>
  */
 
-[DBus (name="com.oculusdesktop.software")]
+[DBus (name="org.orbylis.software")]
 public class DBusServer : Object {
     private static GLib.Once<DBusServer> instance;
     public static unowned DBusServer get_default () {

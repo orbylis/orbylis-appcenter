@@ -33,26 +33,26 @@ Run `meson build` to configure the build environment. Change to the build direct
     cd build
     ninja
 
-To install, use `ninja install`, then execute with `com.oculusdesktop.software`
+To install, use `ninja install`, then execute with `org.orbylis.software`
 
     ninja install
-    com.oculusdesktop.software --gapplication-replace
+    org.orbylis.software --gapplication-replace
 
 ## Debugging
 
 See debug messages:
 As specified in the [GLib documentation](https://developer.gnome.org/glib/stable/glib-running.html)
 
-    G_MESSAGES_DEBUG=all com.oculusdesktop.software
+    G_MESSAGES_DEBUG=all org.orbylis.software
 
 Load and preview a local AppStream XML metadata file, your local metadata will show up in the featured banner and will also be searchable. Metadata loaded this way will have a `(local)` suffix in it's name.
 
-    com.oculusdesktop.software --load-local /path/to/file.appdata.xml
+    org.orbylis.software --load-local /path/to/file.appdata.xml
 
-## Changes in Oculus Desktop
+## Changes in Orbylis Desktop
 
-Software originated as elementary AppCenter, has been heavily modified and is maintained by Oculus.
+Software originated as elementary AppCenter, has been heavily modified and is maintained by Orbylis.
 
 It is Flatpak-only by design: host OS packages (RPM/PackageKit) are never touched, because
-Oculus Desktop is an immutable `fedora-bootc` image. Firmware updates are handled by Settings → System →
+Orbylis Desktop is an immutable `fedora-bootc` image. Firmware updates are handled by Settings → System →
 Firmware, not AppCenter. The dead `hide_upstream_distro_apps` option (no code consumed it) was removed.

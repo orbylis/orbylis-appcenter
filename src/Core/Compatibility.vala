@@ -1,10 +1,10 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * SPDX-FileCopyrightText: 2026 Oculus Desktop
+ * SPDX-FileCopyrightText: 2026 Orbylis Desktop
  */
 
-/* Whether this computer can run what an app installs on it (oculus-app-services): the release, libraries, programs and
- * buses its services need, as its access facts list them. oculus-app-services holds the app to the same at install. */
+/* Whether this computer can run what an app installs on it (orbylis-app-services): the release, libraries, programs and
+ * buses its services need, as its access facts list them. orbylis-app-services holds the app to the same at install. */
 namespace AppCenterCore.Compatibility {
     public class Host : Object {
         public string version = "";
@@ -28,7 +28,7 @@ namespace AppCenterCore.Compatibility {
             string[] reasons = {};
             var needed = service.has_member ("min-platform") ? service.get_string_member ("min-platform") : "";
             if (needed != "" && older (version, needed)) {
-                reasons += _("Oculus Desktop %s or later").printf (needed);
+                reasons += _("Orbylis Desktop %s or later").printf (needed);
             }
             foreach (unowned var soname in strings (service, "needs-libraries")) {
                 if (!has ("usr/lib64/" + soname) && !has ("usr/lib/" + soname)) {
@@ -46,7 +46,7 @@ namespace AppCenterCore.Compatibility {
                     var block = node.get_object ();
                     if (block.get_string_member ("name") in used) {
                         foreach (unowned var bus in strings (block, "buses")) {
-                            if (!has ("usr/share/oculus-app-services/devices.d/" + bus + ".ini")) {
+                            if (!has ("usr/share/orbylis-app-services/devices.d/" + bus + ".ini")) {
                                 reasons += _("the %s bus").printf (bus);
                             }
                         }

@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * SPDX-FileCopyrightText: 2026 Oculus Desktop
+ * SPDX-FileCopyrightText: 2026 Orbylis Desktop
  */
 
 /**
@@ -8,7 +8,7 @@
  * LIST_PATH. Lines starting with # are comments.
  */
 public class AppCenterCore.ProtectedApps : Object {
-    public const string LIST_PATH = "/usr/share/oculus/protected-apps.list";
+    public const string LIST_PATH = "/usr/share/orbylis/protected-apps.list";
 
     private static ProtectedApps? instance = null;
 

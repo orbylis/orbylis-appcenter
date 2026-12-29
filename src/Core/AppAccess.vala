@@ -1,15 +1,15 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
- * SPDX-FileCopyrightText: 2026 Oculus Desktop
+ * SPDX-FileCopyrightText: 2026 Orbylis Desktop
  */
 
-/* What an app that installs services on the computer may do (oculus-app-services). The facts are worked out from the
+/* What an app that installs services on the computer may do (orbylis-app-services). The facts are worked out from the
  * app's signed policy, so apart from the policies' descriptions an app cannot choose the words. */
 namespace AppCenterCore.AppAccess {
-    public const string APPSTREAM_KEY = "com.oculusdesktop.services";
+    public const string APPSTREAM_KEY = "org.orbylis.services";
 
-    private const string NAME = "com.oculusdesktop.AppServices";
-    private const string OBJECT = "/com/oculusdesktop/AppServices";
+    private const string NAME = "org.orbylis.AppServices";
+    private const string OBJECT = "/org/orbylis/AppServices";
 
     public class Item : Object {
         public string icon { get; construct; }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist>
-  <schema path="/io/elementary/appcenter/settings/" id="io.elementary.appcenter.settings">
+  <schema path="/org/orbylis/appcenter/settings/" id="org.orbylis.appcenter.settings">
     <key name="window-maximized" type="b">
       <default>false</default>
       <summary>Whether the window was maximized on last run</summary>

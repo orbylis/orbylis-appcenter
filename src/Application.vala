@@ -41,7 +41,7 @@ public class AppCenter.App : Gtk.Application {
     private bool first_activation = true;
 
     static construct {
-        settings = new GLib.Settings ("io.elementary.appcenter.settings");
+        settings = new GLib.Settings ("org.orbylis.appcenter.settings");
     }
 
     construct {
@@ -286,7 +286,7 @@ public class AppCenter.App : Gtk.Application {
         Xdp.Parent? parent = active_window != null ? Xdp.parent_new_gtk (active_window) : null;
 
         var command = new GenericArray<weak string> ();
-        command.add ("com.oculusdesktop.software");
+        command.add ("org.orbylis.software");
         command.add ("--silent");
 
         try {
@@ -314,14 +314,14 @@ public class AppCenter.App : Gtk.Application {
 
         // Every start, not only the background one: a D-Bus call may be what started the program
         try {
-            registration_id = connection.register_object ("/com/oculusdesktop/software", DBusServer.get_default ());
+            registration_id = connection.register_object ("/org/orbylis/software", DBusServer.get_default ());
         } catch (Error e) {
             warning (e.message);
         }
 
         if (silent) {
             try {
-                search_provider_id = connection.register_object ("/com/oculusdesktop/software/SearchProvider", search_provider);
+                search_provider_id = connection.register_object ("/org/orbylis/software/SearchProvider", search_provider);
             } catch (Error e) {
                 warning (e.message);
             }

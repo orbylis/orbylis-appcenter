@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
-  <gresource prefix="/com/oculusdesktop/software/icons">
+  <gresource prefix="/org/orbylis/software/icons">
     <file alias="48x48/categories/appcenter-accessibility-symbolic.svg" compressed="true" preprocess="xml-stripblanks">categories/48/accessibility.svg</file>
     <file alias="48x48/categories/appcenter-audio-symbolic.svg" compressed="true" preprocess="xml-stripblanks">categories/48/audio.svg</file>
     <file alias="48x48/categories/appcenter-games-symbolic.svg" compressed="true" preprocess="xml-stripblanks">categories/48/games.svg</file>
@@ -52,12 +52,12 @@
     <file alias="scalable/categories/oars-socal-info-symbolic.svg" compressed="true" preprocess="xml-stripblanks">oars/social-info.svg</file>
     <file alias="scalable/categories/oars-socal-location-symbolic.svg" compressed="true" preprocess="xml-stripblanks">oars/social-location.svg</file>
     <file alias="scalable/categories/metainfo-locale.svg" compressed="true" preprocess="xml-stripblanks">oars/locale.svg</file>
-    <file alias="scalable/categories/runtime-oculus.svg" compressed="true" preprocess="xml-stripblanks">oars/runtime-oculus.svg</file>
-    <file alias="scalable/categories/runtime-oculus-works.svg" compressed="true" preprocess="xml-stripblanks">oars/runtime-oculus-works.svg</file>
+    <file alias="scalable/categories/runtime-orbylis.svg" compressed="true" preprocess="xml-stripblanks">oars/runtime-orbylis.svg</file>
+    <file alias="scalable/categories/runtime-orbylis-works.svg" compressed="true" preprocess="xml-stripblanks">oars/runtime-orbylis-works.svg</file>
     <file alias="scalable/categories/oars-illicit-substance-symbolic.svg" compressed="true" preprocess="xml-stripblanks">oars/substance.svg</file>
     <file alias="scalable/categories/oars-violence-symbolic.svg" compressed="true" preprocess="xml-stripblanks">oars/violence.svg</file>
   </gresource>
-  <gresource prefix="/com/oculusdesktop/software/backgrounds">
+  <gresource prefix="/org/orbylis/software/backgrounds">
     <file alias="audio.svg" compressed="true" preprocess="xml-stripblanks">audio.svg</file>
     <file alias="audio@2x.svg" compressed="true" preprocess="xml-stripblanks">audio@2x.svg</file>
     <file alias="education.svg" compressed="true" preprocess="xml-stripblanks">education.svg</file>
