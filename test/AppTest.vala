@@ -284,6 +284,38 @@ private void home_page () {
     assert_nonnull (backend ().get_package_by_uid (package ("com.example.Paint").uid));
 }
 
+private void read_catalog_again () {
+    bool done = false;
+    backend ().refresh_cache.begin (null, (object, result) => {
+        try {
+            done = backend ().refresh_cache.end (result);
+        } catch (Error e) {
+            error (e.message);
+        }
+    });
+    until ("the catalog", () => done);
+}
+
+// The catalog can arrive after startup, as on the first start after an upgrade: what is installed still shows as such
+private void found_again_after_a_reload () {
+    var cached = Path.build_filename (root, "cache", "org.orbylis.software", "flatpak-metadata", "user",
+                                      "orbylis.xml.gz");
+    var catalog = Path.build_filename (root, "flatpak-user", "appstream", "orbylis", Flatpak.get_default_arch (),
+                                       "active", "appstream.xml.gz");
+    var uid = "user/orbylis/app/com.example.Editor/%s/stable".printf (Flatpak.get_default_arch ());
+    assert_cmpint (FileUtils.rename (catalog, catalog + ".away"), CompareOperator.EQ, 0);
+    assert_cmpint (FileUtils.remove (cached), CompareOperator.EQ, 0);
+    read_catalog_again ();
+    assert_null (backend ().get_package_by_uid (uid));
+    // AppStream notices a changed catalog by its time, which counts whole seconds
+    Thread.usleep (1500000);
+    assert_cmpint (FileUtils.rename (catalog + ".away", catalog), CompareOperator.EQ, 0);
+    read_catalog_again ();
+    var editor = backend ().get_package_by_uid (uid);
+    assert_nonnull (editor);
+    assert_true (editor.installed);
+}
+
 private Gtk.FlowBoxChild child_saying (Gtk.Widget from, string text) {
     var children = all (from, typeof (Gtk.FlowBoxChild));
     for (int i = 0; i < children.length; i++) {
@@ -1303,6 +1335,7 @@ private void add_scenarios () {
     app_suite.add (new TestCase ("page-warnings", set_up, (fixture) => content_warnings (), tear_down));
     app_suite.add (new TestCase ("page-editor", set_up, (fixture) => the_editors_page (), tear_down));
     app_suite.add (new TestCase ("page-screenshot-gone", set_up, (fixture) => a_screenshot_that_is_gone (), tear_down));
+    app_suite.add (new TestCase ("reload", set_up, (fixture) => found_again_after_a_reload (), tear_down));
     app_suite.add (new TestCase ("install", set_up, (fixture) => install_and_uninstall (), tear_down));
     app_suite.add (new TestCase ("author-source", set_up,
         (fixture) => an_authors_app_from_another_source (), tear_down));

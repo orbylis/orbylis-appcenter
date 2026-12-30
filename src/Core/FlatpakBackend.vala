@@ -1428,12 +1428,18 @@ public class AppCenterCore.FlatpakBackend : Object, Backend {
         Gee.Map<string, AppStream.Component> loaded,
         Flatpak.Installation? installation
     ) {
+        // A package made here, after startup, has to know it is installed: nothing else tells it
+        var installed = get_installed_keys (installation);
+
         foreach (var entry in loaded.entries) {
             var package = package_list[entry.key];
             if (package != null) {
                 package.replace_component (entry.value);
             } else {
                 package = new FlatpakPackage (entry.key, installation, entry.value);
+                if (entry.key in installed) {
+                    package.mark_installed ();
+                }
             }
 
             new_package_list[entry.key] = package;
