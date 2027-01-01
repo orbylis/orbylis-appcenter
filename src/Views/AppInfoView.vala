@@ -307,19 +307,19 @@ public class AppCenter.Views.AppInfoView : Adw.NavigationPage {
 
 #if CURATED
             if (package.is_native) {
-                // Apps that don't use the system toolkit (Electron apps, for example) are curated too, but they
-                // aren't built for the desktop: the remote marks them
-                if (package_component.get_custom_value ("org.orbylis.works-on-orbylis") != null) {
-                    oars_flowbox.append (new ContentType (
-                        _("Works on Orbylis"),
-                        _("Curated for Orbylis Desktop for security and privacy, but it doesn't use the system toolkit, so it may look and behave differently"),
-                        "runtime-orbylis-works"
-                    ));
-                } else {
+                // The build marks the apps that use Granite or Marble. Everything else is curated too, but isn't built for
+                // the desktop
+                if (package_component.get_custom_value ("org.orbylis.made-for-orbylis") != null) {
                     oars_flowbox.append (new ContentType (
                         _("Made for Orbylis"),
                         _("Curated for Orbylis Desktop for security, privacy, and system integration"),
                         "runtime-orbylis"
+                    ));
+                } else {
+                    oars_flowbox.append (new ContentType (
+                        _("Works on Orbylis"),
+                        _("Curated for Orbylis Desktop for security and privacy, but it doesn't use the system toolkit, so it may look and behave differently"),
+                        "runtime-orbylis-works"
                     ));
                 }
             }
@@ -810,6 +810,9 @@ public class AppCenter.Views.AppInfoView : Adw.NavigationPage {
 
         uninstall_button.clicked.connect (() => uninstall_clicked.begin ());
 
+        // The download size counts the ticked add-ons
+        package.chosen_addons_changed.connect (on_chosen_addons_changed);
+
         realize.connect (load_more_content);
     }
 
@@ -870,6 +873,10 @@ public class AppCenter.Views.AppInfoView : Adw.NavigationPage {
             _("Can use VR controllers and trackers"),
             "input-gaming-symbolic"
         );
+    }
+
+    private void on_chosen_addons_changed () {
+        get_app_download_size.begin ();
     }
 
     private async void get_app_download_size () {
@@ -1115,6 +1122,12 @@ public class AppCenter.Views.AppInfoView : Adw.NavigationPage {
                 package.uninstall.end (res);
             } catch (Error e) {
                 critical (e.message);
+                return;
+            }
+
+            // A sideloaded app goes with its source, so there is nothing to install it from again
+            if (AppCenterCore.FlatpakBackend.get_default ().get_package_by_uid (package.uid) == null) {
+                activate_action ("navigation.pop", null);
             }
         });
     }

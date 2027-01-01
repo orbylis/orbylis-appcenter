@@ -463,6 +463,39 @@ public class AppCenterCore.Package : Object {
         yield perform_operation (State.UPDATING);
     }
 
+    // Add-ons ticked on the page of an app that isn't installed yet: they are installed along with it
+    private Gee.HashSet<Package> chosen_addons = new Gee.HashSet<Package> ();
+    public signal void chosen_addons_changed ();
+
+    public bool is_addon_chosen (Package addon) {
+        return addon in chosen_addons;
+    }
+
+    public void choose_addon (Package addon, bool chosen) {
+        if (chosen ? chosen_addons.add (addon) : chosen_addons.remove (addon)) {
+            chosen_addons_changed ();
+        }
+    }
+
+    /* The chosen add-ons as Flatpak writes them, for asking a parent */
+    public string[] chosen_addon_refs () {
+        string[] refs = {};
+        foreach (var addon in chosen_addons) {
+            var flatpak_addon = addon as FlatpakPackage;
+            var bundle = flatpak_addon != null ? flatpak_addon.component.get_bundle (AppStream.BundleKind.FLATPAK) : null;
+            if (bundle != null) {
+                refs += bundle.get_id ();
+            }
+        }
+        return refs;
+    }
+
+    public Gee.Collection<Package> take_chosen_addons () {
+        var taken = chosen_addons;
+        chosen_addons = new Gee.HashSet<Package> ();
+        return taken;
+    }
+
     public async void install () throws Error {
         if (state != State.NOT_INSTALLED) {
             return;
@@ -872,15 +905,23 @@ public class AppCenterCore.Package : Object {
         return screenshots;
     }
 
-    /* What installing this app downloads: its own refs and the runtimes and extensions it brings */
+    /* What installing this app downloads: its own refs, the runtimes and extensions it brings, and the chosen
+     * add-ons */
     public async DownloadPlan get_install_plan () {
-        try {
-            return yield AppCenterCore.FlatpakBackend.get_default ().get_download_plan (this, null);
-        } catch (Error e) {
-            warning ("Error getting download size: %s", e.message);
+        var plan = new DownloadPlan ();
+        var wanted = new Gee.ArrayList<Package> ();
+        wanted.add (this);
+        wanted.add_all (chosen_addons);
+
+        foreach (var package in wanted) {
+            try {
+                plan.merge (yield AppCenterCore.FlatpakBackend.get_default ().get_download_plan (package, null));
+            } catch (Error e) {
+                warning ("Error getting download size: %s", e.message);
+            }
         }
 
-        return new DownloadPlan ();
+        return plan;
     }
 
     public static int compare_newest_release (Object obj1, Object obj2) {

@@ -88,6 +88,14 @@ public class FakeFamily : Object {
         return filter;
     }
 
+    [DBus (visible = false)]
+    public string[] asked_addons = {};
+
+    public void ask_install_addons (string app_ref, string remote, string[] addons) throws Error {
+        asked_addons = addons;
+        asked = remote + " " + app_ref;
+    }
+
     public void ask_install (string app_ref, string remote) throws Error {
         if (refuse) {
             throw new IOError.FAILED ("No parent is linked");
@@ -99,8 +107,8 @@ public class FakeFamily : Object {
         if (asked == "") {
             return "[]";
         }
-        return "[{\"request\": {\"incoming\": false, \"kind\": \"install\", \"detail\": \"%s\", \"state\": \"waiting\"}}]"
-            .printf (asked.split (" ")[1]);
+        return ("[{\"request\": {\"incoming\": false, \"kind\": \"install\", \"detail\": \"%s\", \"state\": \"waiting\", "
+            + "\"addons\": \"%s\"}}]").printf (asked.split (" ")[1], string.joinv (" ", asked_addons));
     }
 }
 
@@ -398,6 +406,9 @@ private void content_warnings () {
             assert_true (says (view, warning));
         }
     }
+    // The build of this app marked nothing about the system toolkit
+    assert_true (says (view, "Works on Orbylis"));
+    assert_false (says (view, "Made for Orbylis"));
     assert_false (says (view, "Above Your Age Limit"));
     assert_false (says (view, "Online Interactions"));
 }
@@ -523,6 +534,148 @@ private void an_authors_app_from_another_source () {
         source.uninstall.begin ();
         until ("the removal", () => !source.installed && !source.working);
     }
+}
+
+// ---- apps installed from a file, and add-ons ----
+
+private AppCenterCore.Package? package_from (string id, string origin) {
+    foreach (var found in backend ().get_packages_for_component_id (id)) {
+        if (((AppCenterCore.FlatpakPackage) found).component.get_origin () == origin) {
+            return found;
+        }
+    }
+    return null;
+}
+
+private bool has_source (string name) {
+    try {
+        var installation = new Flatpak.Installation.user ();
+        var remotes = installation.list_remotes ();
+        for (int i = 0; i < remotes.length; i++) {
+            if (remotes[i].get_name () == name) {
+                return true;
+            }
+        }
+        return false;
+    } catch (Error e) {
+        error (e.message);
+    }
+}
+
+// The kind of source that Flatpak makes for an app installed from a file
+private void a_sideloaded_app () {
+    var repo = File.new_for_path (Path.build_filename (root, "repo")).get_uri ();
+    run ({ "flatpak", "--user", "remote-add", "--no-gpg-verify", "--no-enumerate", "sideload", repo });
+    run ({ "flatpak", "--user", "install", "--noninteractive", "sideload", "com.example.Game" });
+    read_catalog_again ();
+
+    until ("the sideloaded app", () => package_from ("com.example.Game", "sideload") != null);
+    var game = package_from ("com.example.Game", "sideload");
+    until ("it to be installed", () => game.installed);
+    assert_true (((AppCenterCore.FlatpakPackage) game).is_sideloaded);
+    // Nothing else of that source is offered, nor an add-on of an app that came from elsewhere
+    assert_null (package_from ("com.example.Paint", "sideload"));
+    assert_null (package_from ("com.example.Editor", "sideload"));
+    assert_null (package_from ("com.example.Editor.Spelling", "sideload"));
+
+    removed (game);
+    until ("the source to go", () => !has_source ("sideload"));
+    until ("the app from the source to go", () => package_from ("com.example.Game", "sideload") == null);
+    assert_true (has_source ("orbylis"));
+}
+
+// A runtime source left behind when its app was removed outside Software
+private void a_source_left_behind () {
+    var repo = File.new_for_path (Path.build_filename (root, "repo")).get_uri ();
+    try {
+        var installation = new Flatpak.Installation.user ();
+        foreach (unowned var id in new string[] { "com.example.Gone", "com.example.Editor" }) {
+            var remote = new Flatpak.Remote ("%s-sideload".printf (id));
+            remote.set_url (repo);
+            remote.set_gpg_verify (false);
+            remote.set_main_ref ("app/%s/%s/stable".printf (id, Flatpak.get_default_arch ()));
+            installation.add_remote (remote, false);
+        }
+    } catch (Error e) {
+        error (e.message);
+    }
+
+    var done = false;
+    backend ().remove_leftover_sources.begin (() => done = true);
+    until ("the clean-up", () => done);
+
+    assert_false (has_source ("com.example.Gone-sideload"));
+    // Its app is still installed
+    assert_true (has_source ("com.example.Editor-sideload"));
+    run ({ "flatpak", "--user", "remote-delete", "com.example.Editor-sideload" });
+}
+
+private void an_add_on_with_its_app () {
+    removed (package ("com.example.Editor"));
+    // An add-on is no use without its app
+    assert_cmpint (backend ().search_applications ("Spelling", null).size, CompareOperator.EQ, 0);
+
+    var view = show ("com.example.Editor");
+    var editor = view.package;
+    until ("the add-on to tick", () => all (view, typeof (Gtk.CheckButton)).length > 0);
+    var check = (Gtk.CheckButton) all (view, typeof (Gtk.CheckButton))[0];
+    check.active = true;
+    var actions = actions_for (view, editor);
+    until ("the install button", () => actions.action_button.label == "Install");
+    actions.action_button.clicked ();
+
+    until ("the install", () => editor.installed && !editor.working);
+    var addon = package ("com.example.Editor.Spelling");
+    until ("the add-on", () => addon.installed);
+    assert_cmpint (backend ().search_applications ("Spelling", null).size, CompareOperator.EQ, 1);
+    removed (addon);
+}
+
+// A parent is asked for the app and the ticked add-ons together
+private void a_supervised_add_on () {
+    removed (package ("com.example.Editor"));
+    family.supervised = true;
+    family.requests_changed ();
+    until ("supervision", () => AppCenterCore.Family.get_default ().supervised);
+
+    var view = show ("com.example.Editor");
+    var editor = view.package;
+    until ("the add-on to tick", () => all (view, typeof (Gtk.CheckButton)).length > 0);
+    var check = (Gtk.CheckButton) all (view, typeof (Gtk.CheckButton))[0];
+    until ("the box to show", () => check.get_mapped ());
+    check.active = true;
+    var actions = actions_for (view, editor);
+    actions.action_button.clicked ();
+    until ("the request", () => family.asked != "");
+    assert_cmpint (family.asked_addons.length, CompareOperator.EQ, 1);
+    assert_true (family.asked_addons[0].has_prefix ("runtime/com.example.Editor.Spelling/"));
+    until ("the box to hold what was asked", () => !check.sensitive && check.active);
+
+    family.supervised = false;
+    family.asked = "";
+    family.asked_addons = {};
+    family.requests_changed ();
+    until ("the box to be free", () => check.sensitive);
+    // Back for the tests that follow
+    home ();
+    editor.install.begin ();
+    until ("the Editor again", () => editor.installed && !editor.working);
+}
+
+// Nothing found may only mean that the app lists are old
+private void searching_old_app_lists () {
+    run ({ "find", Path.build_filename (root, "flatpak-user", "appstream"), "-name", ".timestamp", "-exec",
+           "touch", "-h", "-d", "2 hours ago", "{}", "+" });
+    assert_true (backend ().has_stale_catalogs ());
+
+    home ();
+    app.active_window.activate_action ("win.search", null);
+    until ("the search page", () => page () is AppCenter.SearchView);
+    var view = page ();
+    var entry = (Gtk.SearchEntry) first (view, typeof (Gtk.SearchEntry));
+    entry.text = "nothing like this";
+    until ("the app lists to be fetched", () => !backend ().has_stale_catalogs ());
+    until ("no results", () => "No Apps Found" in texts (view));
 }
 
 private void hiding_an_app () {
@@ -1104,6 +1257,7 @@ private void set_up (void* fixture) {
     family.supervised = false;
     family.refuse = false;
     family.asked = "";
+    family.asked_addons = {};
     family.requests_changed ();
     FileUtils.unlink (Path.build_filename (root, "pkexec.fail"));
     FileUtils.unlink (Path.build_filename (root, "pkexec.log"));
@@ -1339,6 +1493,11 @@ private void add_scenarios () {
     app_suite.add (new TestCase ("install", set_up, (fixture) => install_and_uninstall (), tear_down));
     app_suite.add (new TestCase ("author-source", set_up,
         (fixture) => an_authors_app_from_another_source (), tear_down));
+    app_suite.add (new TestCase ("sideloaded", set_up, (fixture) => a_sideloaded_app (), tear_down));
+    app_suite.add (new TestCase ("left-behind", set_up, (fixture) => a_source_left_behind (), tear_down));
+    app_suite.add (new TestCase ("add-on", set_up, (fixture) => an_add_on_with_its_app (), tear_down));
+    app_suite.add (new TestCase ("add-on-supervised", set_up, (fixture) => a_supervised_add_on (), tear_down));
+    app_suite.add (new TestCase ("old-lists", set_up, (fixture) => searching_old_app_lists (), tear_down));
     app_suite.add (new TestCase ("hide", set_up, (fixture) => hiding_an_app (), tear_down));
     app_suite.add (new TestCase ("failures", set_up, (fixture) => toasts_and_failures (), tear_down));
     app_suite.add (new TestCase ("repair", set_up, (fixture) => repairing (), tear_down));

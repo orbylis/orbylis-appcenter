@@ -499,7 +499,7 @@ private void supervised_accounts_ask () {
     wait_for (() => service.state_of ("app/a.b.C/x/stable") == "approved");
 
     var done = false;
-    service.ask.begin ("app/x.y.Z/x/stable", "remote", () => done = true);
+    service.ask.begin ("app/x.y.Z/x/stable", "remote", {}, () => done = true);
     wait_for (() => done);
     assert_cmpstr (family.asked, EQ, "remote app/x.y.Z/x/stable");
 }

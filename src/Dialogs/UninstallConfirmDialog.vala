@@ -36,6 +36,14 @@ public class UninstallConfirmDialog : Granite.MessageDialog {
         } else {
             primary_text = _("Uninstall “%s”?").printf (package.name);
             image_icon = package.get_icon (48, get_scale_factor ());
+
+            var flatpak_package = package as AppCenterCore.FlatpakPackage;
+            if (flatpak_package != null && flatpak_package.is_sideloaded) {
+                secondary_text = "%s\n\n%s".printf (
+                    secondary_text,
+                    _("You installed it from a file, so to get it back you'll need that file again.")
+                );
+            }
         }
 
         var uninstall_button = add_button (_("Uninstall"), Gtk.ResponseType.ACCEPT);

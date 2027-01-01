@@ -120,7 +120,8 @@ public class AppCenter.AccessRequest : Object {
             return CANCELLED;
         }
 
-        yield family.ask (bundle.get_id (), package.component.get_origin ());
+        yield family.ask (bundle.get_id (), package.component.get_origin (), package.chosen_addon_refs ());
+        package.take_chosen_addons ();
         return WAITING;
     }
 

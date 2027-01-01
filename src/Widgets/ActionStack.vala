@@ -264,7 +264,20 @@ public class AppCenter.ActionStack : Gtk.Box {
         }
 
         try {
-            yield AppCenterCore.Family.get_default ().ask (app_ref (), package.component.get_origin ());
+            var asked_ref = app_ref ();
+            var addons = package.chosen_addon_refs ();
+            // An add-on is asked for as its app's
+            if (package.kind == ADDON) {
+                var app = AppCenterCore.FlatpakBackend.get_default ().get_addon_app (package);
+                var bundle = app != null ? app.component.get_bundle (AppStream.BundleKind.FLATPAK) : null;
+                if (bundle != null) {
+                    addons = { asked_ref };
+                    asked_ref = bundle.get_id ();
+                }
+            }
+            yield AppCenterCore.Family.get_default ().ask (asked_ref, package.component.get_origin (), addons);
+            // Sent: the boxes now show what the parent was asked for
+            package.take_chosen_addons ();
         } catch (Error e) {
             DBusError.strip_remote_error (e);
             var dialog = new Granite.MessageDialog (

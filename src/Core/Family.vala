@@ -9,6 +9,7 @@ private interface AppCenterCore.FamilyService : Object {
     public abstract async bool can_ask () throws GLib.Error;
     public abstract async HashTable<string, string> get_age_filter () throws GLib.Error;
     public abstract async void ask_install (string app_ref, string remote) throws GLib.Error;
+    public abstract async void ask_install_addons (string app_ref, string remote, string[] addons) throws GLib.Error;
     public abstract async string get_requests () throws GLib.Error;
 }
 
@@ -84,7 +85,15 @@ public class AppCenterCore.Family : Object {
             foreach (var element in parser.get_root ().get_array ().get_elements ()) {
                 var request = element.get_object ().get_object_member ("request");
                 if (!request.get_boolean_member ("incoming") && request.get_string_member ("kind") == "install") {
-                    found[request.get_string_member ("detail")] = request.get_string_member ("state");
+                    var state = request.get_string_member ("state");
+                    var addons = request.get_string_member_with_default ("addons", "");
+                    foreach (unowned var addon in addons.split (" ")) {
+                        found[addon] = state;
+                    }
+                    // Asking for add-ons of an installed app says nothing about the app
+                    if (request.get_string_member_with_default ("upgrade", "") != "addons") {
+                        found[request.get_string_member ("detail")] = state;
+                    }
                 }
             }
             states = found;
@@ -120,8 +129,13 @@ public class AppCenterCore.Family : Object {
         return states[app_ref] ?? "";
     }
 
-    public async void ask (string app_ref, string remote) throws GLib.Error {
-        yield service.ask_install (app_ref, remote);
+    /* `addons` are the refs of add-ons asked for with the app, or alone when the app is installed */
+    public async void ask (string app_ref, string remote, string[] addons = {}) throws GLib.Error {
+        if (addons.length == 0) {
+            yield service.ask_install (app_ref, remote);
+        } else {
+            yield service.ask_install_addons (app_ref, remote, addons);
+        }
         yield update ();
     }
 }

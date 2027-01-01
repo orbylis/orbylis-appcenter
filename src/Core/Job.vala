@@ -82,6 +82,7 @@ public class AppCenterCore.RepairArgs : JobArgs {
 public class AppCenterCore.InstallPackageArgs : JobArgs {
     public Package package;
     public ChangeInformation change_info;
+    public Gee.Collection<Package> addons;
 }
 
 public class AppCenterCore.UpdatePackageArgs : JobArgs {

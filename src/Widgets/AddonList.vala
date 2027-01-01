@@ -59,6 +59,8 @@ public class AppCenter.AddonList : Granite.Bin {
     private void on_bind (Object obj) {
         var list_item = (Gtk.ListItem) obj;
         var addon = (AppCenterCore.Package) list_item.item;
-        list_item.child = new AppCenter.Widgets.ListPackageRowGrid (addon);
+        var row = new AppCenter.Widgets.ListPackageRowGrid (addon);
+        row.offer_with (package);
+        list_item.child = row;
     }
 }

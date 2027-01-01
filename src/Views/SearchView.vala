@@ -32,6 +32,10 @@ public class AppCenter.SearchView : Adw.NavigationPage {
     private Gtk.SearchEntry search_entry;
     private Gtk.Stack stack;
     private Granite.Placeholder alert_view;
+    private Gtk.Box checking_view;
+    // The app lists are downloaded again at most once for a view, so that a broken source can't loop
+    private bool refreshed = false;
+    private bool checking = false;
 
     public SearchView (string search_term) {
         Object (search_term: search_term);
@@ -91,8 +95,29 @@ public class AppCenter.SearchView : Adw.NavigationPage {
         stack = new Gtk.Stack () {
             vhomogeneous = false
         };
+        var spinner = new Gtk.Spinner () {
+            spinning = true,
+            height_request = 32,
+            width_request = 32
+        };
+
+        var checking_label = new Gtk.Label (_("Checking for new apps…"));
+        checking_label.add_css_class ("title-3");
+
+        var checking_detail = new Gtk.Label (_("Refreshing the app lists"));
+        checking_detail.add_css_class (Granite.CssClass.DIM);
+
+        checking_view = new Gtk.Box (VERTICAL, 12) {
+            margin_top = 48,
+            valign = START
+        };
+        checking_view.append (spinner);
+        checking_view.append (checking_label);
+        checking_view.append (checking_detail);
+
         stack.add_child (alert_view);
         stack.add_child (scrolled);
+        stack.add_child (checking_view);
 
         var toolbarview = new Adw.ToolbarView () {
             content = stack
@@ -129,6 +154,7 @@ public class AppCenter.SearchView : Adw.NavigationPage {
         });
 
         selection_model.items_changed.connect (on_items_changed);
+        search_engine.finished.connect (on_search_finished);
 
         search_entry.search_changed.connect (search);
 
@@ -171,7 +197,45 @@ public class AppCenter.SearchView : Adw.NavigationPage {
         }
     }
 
+    // Nothing found may only mean that the app lists are old
+    private void on_search_finished () {
+        if (refreshed || search_engine.results == null || search_engine.results.get_n_items () > 0
+            || search_entry.text.length < VALID_QUERY_LENGTH || !NetworkMonitor.get_default ().network_available
+            || !AppCenterCore.FlatpakBackend.get_default ().has_stale_catalogs ()) {
+            return;
+        }
+
+        refreshed = true;
+        checking = true;
+        stack.visible_child = checking_view;
+        refresh_and_search.begin ();
+    }
+
+    private async void refresh_and_search () {
+        unowned var backend = AppCenterCore.FlatpakBackend.get_default ();
+        try {
+            yield backend.refresh_cache (null);
+        } catch (Error e) {
+            warning ("Unable to refresh the app list: %s", e.message);
+        }
+
+        // The engine holds the packages there were when it was made
+        search_engine.finished.disconnect (on_search_finished);
+        search_engine.cleanup ();
+        search_engine = backend.get_search_engine ();
+        search_engine.finished.connect (on_search_finished);
+        selection_model.model = search_engine.results;
+
+        checking = false;
+        search ();
+        on_items_changed ();
+    }
+
     private void on_items_changed () {
+        if (checking) {
+            return;
+        }
+
         if (selection_model.n_items > 0) {
             grid_view.scroll_to (0, NONE, null);
             stack.visible_child = scrolled;

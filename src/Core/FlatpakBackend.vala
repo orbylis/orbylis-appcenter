@@ -29,6 +29,16 @@ public class AppCenterCore.FlatpakPackage : Package {
         );
     }
 
+    public bool is_sideloaded {
+        get {
+            try {
+                return FlatpakBackend.is_sideload_remote (installation.get_remote_by_name (component.get_origin (), null));
+            } catch (Error e) {
+                return false;
+            }
+        }
+    }
+
     public int remote_priority {
         get {
             try {
@@ -381,6 +391,82 @@ public class AppCenterCore.FlatpakBackend : Object, Backend {
         reload_appstream_pool ();
         reload_installed_packages ();
         get_updates.begin (null);
+        remove_leftover_sources.begin ();
+    }
+
+    // The runtime source of an app installed from a file outlives it when something else removes the app, the flatpak
+    // command for one. Flatpak removes its own "-origin" sources itself
+    public async void remove_leftover_sources () {
+        // Sideload may be between adding a source and installing from it
+        if (yield sideload_is_running ()) {
+            return;
+        }
+
+        var removed = false;
+        SourceFunc callback = remove_leftover_sources.callback;
+        new Thread<void> ("leftover-sources", () => {
+            foreach (var system in new bool[] { false, true }) {
+                try {
+                    // Of its own: this must never stop to ask for a password
+                    var installation = system ? new Flatpak.Installation.system ()
+                                              : new Flatpak.Installation.user ();
+                    installation.set_no_interaction (true);
+
+                    var leftover = new Gee.ArrayList<string> ();
+                    var remotes = installation.list_remotes ();
+                    for (int i = 0; i < remotes.length; i++) {
+                        unowned var remote = remotes[i];
+                        var main_ref = remote.get_main_ref () ?? "";
+                        if (remote.get_name ().contains ("-sideload") && main_ref.has_prefix ("app/")
+                            && !is_installed (installation, main_ref)) {
+                            leftover.add (remote.get_name ());
+                        }
+                    }
+
+                    if (!leftover.is_empty) {
+                        var before = installation.list_remotes ().length;
+                        remove_sources (installation, leftover, null);
+                        installation.drop_caches ();
+                        removed = removed || installation.list_remotes ().length < before;
+                    }
+                } catch (Error e) {
+                    warning ("Unable to look for leftover sources: %s", e.message);
+                }
+            }
+
+            Idle.add ((owned) callback);
+        });
+
+        yield;
+
+        if (removed) {
+            reload_appstream_pool ();
+            reload_installed_packages ();
+        }
+    }
+
+    private static async bool sideload_is_running () {
+        try {
+            var bus = yield Bus.get (BusType.SESSION);
+            var reply = yield bus.call (
+                "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner",
+                new Variant ("(s)", "org.orbylis.sideload"), new VariantType ("(b)"), DBusCallFlags.NONE, -1
+            );
+            return reply.get_child_value (0).get_boolean ();
+        } catch (Error e) {
+            debug ("Unable to ask whether Sideload is running: %s", e.message);
+            return false;
+        }
+    }
+
+    private static bool is_installed (Flatpak.Installation installation, string ref_string) {
+        try {
+            var wanted = Flatpak.Ref.parse (ref_string);
+            installation.get_installed_ref (wanted.kind, wanted.name, wanted.arch, wanted.branch);
+            return true;
+        } catch (Error e) {
+            return false;
+        }
     }
 
     public Package get_runtime_updates () {
@@ -611,6 +697,35 @@ public class AppCenterCore.FlatpakBackend : Object, Backend {
         return apps.values;
     }
 
+    // The app an add-on extends, from the same source: an installed one if there is one
+    public FlatpakPackage? get_addon_app (Package addon) {
+        var flatpak_addon = addon as FlatpakPackage;
+        if (flatpak_addon == null) {
+            return null;
+        }
+
+        FlatpakPackage? found = null;
+        foreach (unowned var extended in addon.component.get_extends ()) {
+            foreach (var package in get_packages_for_component_id (extended)) {
+                var app = package as FlatpakPackage;
+                if (app != null && app.installation == flatpak_addon.installation
+                    && app.component.get_origin () == addon.component.get_origin ()) {
+                    if (app.installed) {
+                        return app;
+                    }
+                    found = app;
+                }
+            }
+        }
+
+        return found;
+    }
+
+    public bool is_addon_app_installed (Package addon) {
+        var app = get_addon_app (addon);
+        return app != null && app.installed;
+    }
+
     public SearchEngine get_search_engine () {
         return new SearchEngine (package_list.values.to_array (), user_appstream_pool);
     }
@@ -655,7 +770,7 @@ public class AppCenterCore.FlatpakBackend : Object, Backend {
 
         var apps = new Gee.HashMap<string, Package> ();
         foreach (var result in results) {
-            if (result.is_hidden) {
+            if (result.is_hidden || result.kind == ADDON && !is_addon_app_installed (result)) {
                 continue;
             }
 
@@ -1151,8 +1266,6 @@ public class AppCenterCore.FlatpakBackend : Object, Backend {
         for (int i = 0; i < remotes.length; i++) {
             unowned Flatpak.Remote remote = remotes[i];
 
-            bool cache_refresh_needed = false;
-
             unowned string origin_name = remote.get_name ();
             debug ("Found remote: %s", origin_name);
 
@@ -1161,18 +1274,7 @@ public class AppCenterCore.FlatpakBackend : Object, Backend {
                 continue;
             }
 
-            var timestamp_file = remote.get_appstream_timestamp (null);
-            if (!timestamp_file.query_exists ()) {
-                cache_refresh_needed = true;
-            } else {
-                var age = Utils.get_file_age (timestamp_file);
-                debug ("Appstream age: %u", age);
-                if (age > MAX_APPSTREAM_AGE) {
-                    cache_refresh_needed = true;
-                }
-            }
-
-            if (cache_refresh_needed) {
+            if (is_stale (remote)) {
                 debug ("Updating remote");
                 bool success = false;
                 try {
@@ -1344,6 +1446,104 @@ public class AppCenterCore.FlatpakBackend : Object, Backend {
         return facts == null || Compatibility.runs_here (facts, host);
     }
 
+    // A source added by installing from a file: Flatpak's own "-origin" remotes are noenumerate, and the ones Sideload
+    // adds for a runtime name the app as their main ref
+    public static bool is_sideload_remote (Flatpak.Remote remote) {
+        return remote.get_noenumerate () || (remote.get_main_ref () ?? "") != "";
+    }
+
+    // The sources of an installation by name, and whether each was added by installing from a file
+    private static Gee.HashMap<string, bool> get_sources (Flatpak.Installation? installation) {
+        var sources = new Gee.HashMap<string, bool> ();
+        if (installation == null) {
+            return sources;
+        }
+
+        try {
+            // Sources are added by other programs too, Sideload for one
+            installation.drop_caches ();
+            installation.list_remotes ().foreach ((remote) => {
+                sources[remote.get_name ()] = is_sideload_remote (remote);
+            });
+        } catch (Error e) {
+            warning ("Unable to list flatpak remotes: %s", e.message);
+        }
+
+        return sources;
+    }
+
+    // "origin/component-id" of every installed app
+    private static Gee.HashSet<string> get_installed_app_ids (Flatpak.Installation? installation) {
+        var ids = new Gee.HashSet<string> ();
+        if (installation == null) {
+            return ids;
+        }
+
+        try {
+            installation.list_installed_refs_by_kind (Flatpak.RefKind.APP).foreach ((installed_ref) => {
+                ids.add ("%s/%s".printf (installed_ref.origin, installed_ref.get_name ()));
+            });
+        } catch (Error e) {
+            warning ("Unable to list installed flatpaks: %s", e.message);
+        }
+
+        return ids;
+    }
+
+    private static bool extends_any (AppStream.Component comp, Gee.Set<string> installed_apps) {
+        foreach (unowned var extended in comp.get_extends ()) {
+            if ("%s/%s".printf (comp.get_origin (), Utils.normalize_component_id (extended)) in installed_apps) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // A sideloaded app whose source publishes no catalog entry for it: list it from what is installed, so that it can
+    // be found and uninstalled
+    private void add_uncatalogued (
+        Gee.HashMap<string, AppStream.Component> loaded, bool system, Gee.Map<string, bool> sources
+    ) {
+        unowned var installation = system ? system_installation : user_installation;
+        if (installation == null) {
+            return;
+        }
+
+        try {
+            installation.list_installed_refs_by_kind (Flatpak.RefKind.APP).foreach ((installed_ref) => {
+                var key = generate_package_list_key (system, installed_ref.origin, installed_ref.format_ref ());
+                // Flatpak prunes "-origin" sources only with their last ref, so the source of these is there
+                if (!sources[installed_ref.origin] || key in loaded.keys) {
+                    return;
+                }
+
+                var comp = new AppStream.Component ();
+                comp.set_kind (AppStream.ComponentKind.DESKTOP_APP);
+                comp.set_id (installed_ref.get_name ());
+                comp.set_name (installed_ref.get_appdata_name () ?? installed_ref.get_name (), "C");
+                comp.set_summary (installed_ref.get_appdata_summary () ?? "", "C");
+                comp.set_origin (installed_ref.origin);
+
+                var bundle = new AppStream.Bundle ();
+                bundle.set_kind (AppStream.BundleKind.FLATPAK);
+                bundle.set_id (installed_ref.format_ref ());
+                comp.add_bundle (bundle);
+
+                var icon = new AppStream.Icon ();
+                icon.set_kind (AppStream.IconKind.STOCK);
+                icon.set_name (installed_ref.get_name ());
+                comp.add_icon (icon);
+
+                if (validate (comp)) {
+                    loaded[key] = comp;
+                }
+            });
+        } catch (Error e) {
+            warning ("Unable to list installed flatpaks: %s", e.message);
+        }
+    }
+
     private void reload_appstream_pool () {
         var host = Compatibility.Host.current ();
         var user_components = load_appstream_pool (false, user_appstream_pool, user_metadata_path, host);
@@ -1383,6 +1583,8 @@ public class AppCenterCore.FlatpakBackend : Object, Backend {
         } finally {
             var superseded = get_superseded_keys (installation);
             var installed = get_installed_keys (installation);
+            var installed_apps = get_installed_app_ids (installation);
+            var sources = get_sources (installation);
             pool.get_components ().as_array ().foreach ((comp) => {
                 if (!validate (comp)) {
                     return;
@@ -1395,10 +1597,19 @@ public class AppCenterCore.FlatpakBackend : Object, Backend {
                         return;
                     }
 
+                    // A source that is gone, or one a file added: only what came from the file, and its add-ons
+                    unowned var origin = comp.get_origin ();
+                    if (!sources.has_key (origin)
+                        || sources[origin] && !(key in installed) && !extends_any (comp, installed_apps)) {
+                        return;
+                    }
+
                     loaded[key] = comp;
                 }
             });
         }
+
+        add_uncatalogued (loaded, system, get_sources (installation));
 
         return loaded;
     }
@@ -1667,6 +1878,35 @@ public class AppCenterCore.FlatpakBackend : Object, Backend {
         delete doc;
     }
 
+    private static bool is_stale (Flatpak.Remote remote) {
+        var timestamp_file = remote.get_appstream_timestamp (null);
+        return !timestamp_file.query_exists () || Utils.get_file_age (timestamp_file) > MAX_APPSTREAM_AGE;
+    }
+
+    // Whether a source that a search covers has an app list old enough to be downloaded again
+    public bool has_stale_catalogs () {
+        foreach (unowned var installation in new Flatpak.Installation?[] { user_installation, system_installation }) {
+            if (installation == null) {
+                continue;
+            }
+
+            try {
+                var remotes = installation.list_remotes ();
+                for (int i = 0; i < remotes.length; i++) {
+                    unowned var remote = remotes[i];
+                    if (!remote.get_disabled () && !is_sideload_remote (remote) && (remote.get_url () ?? "") != ""
+                        && is_stale (remote)) {
+                        return true;
+                    }
+                }
+            } catch (Error e) {
+                warning ("Unable to list flatpak remotes: %s", e.message);
+            }
+        }
+
+        return false;
+    }
+
     public async bool refresh_cache (Cancellable? cancellable) throws GLib.Error {
         var job_args = new RefreshCacheArgs ();
         job_args.cancellable = cancellable;
@@ -1721,6 +1961,22 @@ public class AppCenterCore.FlatpakBackend : Object, Backend {
             return;
         }
 
+        // The add-ons ticked on the app's page, by ref
+        var addons = new Gee.HashMap<string, string> ();
+        foreach (var addon in args.addons) {
+            var addon_bundle = addon.component.get_bundle (AppStream.BundleKind.FLATPAK);
+            if (addon_bundle == null) {
+                continue;
+            }
+
+            try {
+                transaction.add_install (addon.component.get_origin (), addon_bundle.get_id (), null);
+                addons[addon_bundle.get_id ()] = addon.name;
+            } catch (Error e) {
+                warning ("Unable to add %s to the install: %s", addon.name, e.message);
+            }
+        }
+
         transaction.choose_remote_for_ref.connect ((@ref, runtime_ref, remotes) => {
             if (remotes.length > 0) {
                 return 0;
@@ -1733,6 +1989,12 @@ public class AppCenterCore.FlatpakBackend : Object, Backend {
 
         transaction.operation_error.connect ((operation, e, detail) => {
             warning ("Flatpak installation failed: %s (detail: %d)", e.message, detail);
+
+            // An add-on that fails doesn't take the app with it
+            if (addons.has_key (operation.get_ref ())) {
+                notify_addon_failed (addons[operation.get_ref ()], e.message);
+                return true;
+            }
 
             // Only cancel the transaction if this is fatal
             var should_continue = detail == Flatpak.TransactionErrorDetails.NON_FATAL;
@@ -1752,17 +2014,101 @@ public class AppCenterCore.FlatpakBackend : Object, Backend {
             }
         }
 
+        if (!addons.is_empty) {
+            Idle.add (() => {
+                reload_installed_packages ();
+                return Source.REMOVE;
+            });
+        }
+
         job.results_ready ();
+    }
+
+    private static void notify_addon_failed (string name, string message) {
+        Idle.add (() => {
+            var notification = new Notification (_("Could not install the add-on %s").printf (name));
+            notification.set_body (message);
+            GLib.Application.get_default ().send_notification (null, notification);
+            return Source.REMOVE;
+        });
     }
 
     public async void install_package (Package package, ChangeInformation change_info) throws GLib.Error {
         var job_args = new InstallPackageArgs ();
         job_args.package = package;
         job_args.change_info = change_info;
+        job_args.addons = package.take_chosen_addons ();
 
         var job = yield launch_job (Job.Type.INSTALL_PACKAGE, job_args);
         if (job.error != null) {
             throw job.error;
+        }
+    }
+
+    // The sources added by installing this app from a file: the one it came from, and the one for its runtime
+    private static Gee.ArrayList<string> get_app_sources (
+        Flatpak.Installation installation, string origin, string app_ref
+    ) {
+        var found = new Gee.ArrayList<string> ();
+        if (!app_ref.has_prefix ("app/")) {
+            return found;
+        }
+
+        try {
+            installation.list_remotes ().foreach ((remote) => {
+                if (is_sideload_remote (remote)
+                    && (remote.get_name () == origin || remote.get_main_ref () == app_ref)) {
+                    found.add (remote.get_name ());
+                }
+            });
+        } catch (Error e) {
+            warning ("Unable to list flatpak remotes: %s", e.message);
+        }
+
+        return found;
+    }
+
+    // Removes those sources, unless something else installed still comes from them
+    private static void remove_sources (
+        Flatpak.Installation installation, Gee.List<string> names, Cancellable? cancellable
+    ) {
+        foreach (var name in names) {
+            try {
+                installation.drop_caches ();
+                var remote = installation.get_remote_by_name (name, cancellable);
+                var main_ref = remote.get_main_ref () ?? "";
+
+                var in_use = false;
+                installation.list_installed_refs (cancellable).foreach ((installed_ref) => {
+                    if (installed_ref.format_ref () == main_ref
+                        || installed_ref.origin == name && installed_ref.kind == Flatpak.RefKind.APP) {
+                        in_use = true;
+                    }
+                });
+                if (in_use) {
+                    continue;
+                }
+
+                var transaction = new Flatpak.Transaction.for_installation (installation, cancellable);
+                transaction.set_no_pull (true);
+                var unused = false;
+                var refs = installation.list_unused_refs (null, cancellable);
+                for (int i = 0; i < refs.length; i++) {
+                    if (refs[i].origin == name) {
+                        transaction.add_uninstall (refs[i].format_ref ());
+                        unused = true;
+                    }
+                }
+                if (unused) {
+                    transaction.run (cancellable);
+                }
+
+                // Flatpak refuses while anything from it is still installed
+                installation.remove_remote (name, cancellable);
+            } catch (Error e) {
+                // Often Flatpak removed it already
+                debug ("Keeping source %s: %s", name, e.message);
+            }
         }
     }
 
@@ -1820,6 +2166,9 @@ public class AppCenterCore.FlatpakBackend : Object, Backend {
 
         transaction.set_no_pull (true);
 
+        // Looked up first: Flatpak drops its own sources along with their last ref
+        var sources = get_app_sources (fp_package.installation, fp_package.component.get_origin (), bundle.get_id ());
+
         watch_progress (transaction, fp_package.installation == system_installation, change_info, _("Uninstalling"));
 
         transaction.operation_error.connect ((operation, e, detail) => {
@@ -1841,6 +2190,15 @@ public class AppCenterCore.FlatpakBackend : Object, Backend {
             if (job.error == null) {
                 job.error = e;
             }
+        }
+
+        if (job.error == null && !sources.is_empty) {
+            remove_sources (fp_package.installation, sources, cancellable);
+            reload_appstream_pool ();
+            Idle.add (() => {
+                reload_installed_packages ();
+                return Source.REMOVE;
+            });
         }
 
         job.results_ready ();
